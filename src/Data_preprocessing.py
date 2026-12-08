@@ -12,8 +12,8 @@ from tensorflow.keras.preprocessing.sequence import pad_sequences
 from tensorflow.keras.preprocessing.text import Tokenizer
 
 BUCKET_NAME = "sp-emotion029"
-AWS_REGION = "eu-north-1"
-RAW_PREFIX = "raw"  # Use "data/raw" if that is the path inside your S3 bucket.
+AWS_REGION = "ap-southeast-1"
+RAW_PREFIX = "data/raw"  # Use "data/raw" if that is the path inside your S3 bucket.
 
 MAX_WORDS = 10_000
 MAX_LENGTH = 66

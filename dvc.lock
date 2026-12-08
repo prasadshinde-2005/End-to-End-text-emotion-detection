@@ -1,0 +1,90 @@
+schema: '2.0'
+stages:
+  data_preprocessing:
+    cmd: python src/Data_preprocessing.py
+    deps:
+    - path: src/Data_preprocessing.py
+      hash: md5
+      md5: 27a1f74fe5858b95c3e213716285bd52
+      size: 5226
+    outs:
+    - path: Artifacts
+      hash: md5
+      md5: b258f67ec4180a9e7b2d4d0b805a1ef3.dir
+      size: 2075773
+      nfiles: 4
+  model_building:
+    cmd: python src/model_building.py
+    deps:
+    - path: Artifacts/class_weights.json
+      hash: md5
+      md5: e329c5807cf3a97e44bbcc7e3d11c3fd
+      size: 170
+    - path: Artifacts/preprocessing_config.json
+      hash: md5
+      md5: d7c923337e5f9d6a16a2d7cb59f0c605
+      size: 115
+    - path: Artifacts/processed_data.npz
+      hash: md5
+      md5: c6754926ac3862a2ffc13497ff5f2191
+      size: 729648
+    - path: Artifacts/tokenizer.json
+      hash: md5
+      md5: 6e9e76995131d50d76d36719511d4658
+      size: 1345840
+    - path: src/model_building.py
+      hash: md5
+      md5: b324820b3a39827499935708538ac3a7
+      size: 3752
+    params:
+      params.yaml:
+        model:
+          embedding_dim: 128
+          gru_units_1: 64
+          gru_units_2: 32
+          dropout: 0.3
+          dense_units: 64
+          l2: 0.001
+        training:
+          epochs: 20
+          batch_size: 32
+          patience: 3
+    outs:
+    - path: metrics.json
+      hash: md5
+      md5: ee9a6cce1e8b8e08a91fdfc6443cc84b
+      size: 84
+    - path: model
+      hash: md5
+      md5: 7380847a97742f2729a62c068ee5680c.dir
+      size: 18096697
+      nfiles: 3
+  model_evaluation:
+    cmd: python src/model_evaluation.py
+    deps:
+    - path: Artifacts/processed_data.npz
+      hash: md5
+      md5: c6754926ac3862a2ffc13497ff5f2191
+      size: 729648
+    - path: model
+      hash: md5
+      md5: 7380847a97742f2729a62c068ee5680c.dir
+      size: 18096697
+      nfiles: 3
+    - path: src/model_evaluation.py
+      hash: md5
+      md5: 8308f5da086b7b508520ca6eff275828
+      size: 4004
+    params:
+      params.yaml:
+        model:
+          embedding_dim: 128
+          gru_units_1: 64
+          gru_units_2: 32
+          dropout: 0.3
+          dense_units: 64
+          l2: 0.001
+        training:
+          epochs: 20
+          batch_size: 32
+          patience: 3
