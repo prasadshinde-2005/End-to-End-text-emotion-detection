@@ -3,7 +3,7 @@ import dagshub
 import numpy as np
 import matplotlib.pyplot as plt
 import yaml
-
+from model_registry import register_new_model
 from tensorflow.keras.models import load_model
 from sklearn.metrics import (
     f1_score,
@@ -159,6 +159,9 @@ with mlflow.start_run(run_name="BiGRU"):
 
     # Log parameter configuration
     mlflow.log_artifact("params.yaml")
+
+    # For model registry
+    register_new_model(model , macro_f1)
 
     # Print evaluation results
     print(f"Test accuracy: {test_accuracy:.3f}")

@@ -10,7 +10,7 @@ stages:
     outs:
     - path: Artifacts
       hash: md5
-      md5: b258f67ec4180a9e7b2d4d0b805a1ef3.dir
+      md5: 3745437917d2fbf0f6b4eb6fc47a5479.dir
       size: 2075773
       nfiles: 4
   model_building:
@@ -30,7 +30,7 @@ stages:
       size: 729648
     - path: Artifacts/tokenizer.json
       hash: md5
-      md5: 6e9e76995131d50d76d36719511d4658
+      md5: 6d5e965684e15b1e40ff20a8f92d8210
       size: 1345840
     - path: src/model_building.py
       hash: md5
@@ -52,29 +52,41 @@ stages:
     outs:
     - path: metrics.json
       hash: md5
-      md5: ee9a6cce1e8b8e08a91fdfc6443cc84b
+      md5: 29b756fa21280f185a5e4fba095ed21e
       size: 84
     - path: model
       hash: md5
-      md5: 7380847a97742f2729a62c068ee5680c.dir
+      md5: 642ec193b9c2d7c918b11be2a9a80ae3.dir
       size: 18096697
       nfiles: 3
   model_evaluation:
     cmd: python src/model_evaluation.py
     deps:
+    - path: Artifacts/preprocessing_config.json
+      hash: md5
+      md5: d7c923337e5f9d6a16a2d7cb59f0c605
+      size: 115
     - path: Artifacts/processed_data.npz
       hash: md5
       md5: c6754926ac3862a2ffc13497ff5f2191
       size: 729648
+    - path: Artifacts/tokenizer.json
+      hash: md5
+      md5: 6d5e965684e15b1e40ff20a8f92d8210
+      size: 1345840
     - path: model
       hash: md5
-      md5: 7380847a97742f2729a62c068ee5680c.dir
+      md5: 642ec193b9c2d7c918b11be2a9a80ae3.dir
       size: 18096697
       nfiles: 3
     - path: src/model_evaluation.py
       hash: md5
-      md5: 8308f5da086b7b508520ca6eff275828
-      size: 4004
+      md5: 20f36a1714a41eed0a8364cce8176273
+      size: 4119
+    - path: src/model_registry.py
+      hash: md5
+      md5: a84494298d1506089b25fe77f649da5c
+      size: 1011
     params:
       params.yaml:
         model:

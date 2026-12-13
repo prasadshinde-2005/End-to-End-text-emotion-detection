@@ -29,8 +29,11 @@ stages:
     cmd: python src/model_evaluation.py
     deps:
       - src/model_evaluation.py
+      - src/model_registry.py
       - model
       - Artifacts/processed_data.npz
+      - Artifacts/tokenizer.json
+      - Artifacts/preprocessing_config.json
     params:
       - model
       - training
