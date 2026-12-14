@@ -1,6 +1,6 @@
 import numpy as np
 
-data = np.load("Artifacts/processed_data.npz")
+data = np.load("Artifacts_colab/processed_data.npz")
 
 x_train = data["x_train"]
 y_train = data["y_train"]

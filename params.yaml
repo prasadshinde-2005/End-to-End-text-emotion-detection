@@ -1,12 +1,14 @@
 model:
   embedding_dim: 128
-  gru_units_1: 64
-  gru_units_2: 32
-  dropout: 0.3
+  spatial_dropout: 0.2
+  gru_units: 64
   dense_units: 64
-  l2: 0.001
+  dropout: 0.35
 
 training:
+  seed: 42
+  learning_rate: 0.001
+  clipnorm: 1.0
   epochs: 20
-  batch_size: 32
-  patience: 3
+  batch_size: 64
+  patience: 4

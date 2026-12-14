@@ -1,132 +1,110 @@
+"""Run from your project root with python src/model_building_colab.py."""
+
 import json
 from pathlib import Path
-from shutil import copy2
 
 import numpy as np
 import yaml
-from tensorflow.keras.callbacks import EarlyStopping
-from tensorflow.keras.layers import (
-    Bidirectional,
-    Dense,
-    Dropout,
-    Embedding,
-    GRU,
-    Input,
-)
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.regularizers import l2
+from sklearn.metrics import f1_score
+from tensorflow import keras
+from tensorflow.keras import layers
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTIFACTS_DIR = ROOT / "Artifacts"
-MODEL_DIR = ROOT / "model"
-
-
-def load_params():
-    with (ROOT / "params.yaml").open(encoding="utf-8") as file:
-        return yaml.safe_load(file)
-
-
-def load_prepared_data():
-    with np.load(ARTIFACTS_DIR / "processed_data.npz") as data:
-        return (
-            data["x_train"],
-            data["y_train"],
-            data["x_val"],
-            data["y_val"],
-            data["x_test"],
-            data["y_test"],
-        )
-
-
-def load_json_artifact(filename):
-    path = ARTIFACTS_DIR / filename
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def build_bigru_model(preprocessing, model_params):
-    model = Sequential([
-        Input(shape=(preprocessing["max_length"],), dtype="int32"),
-        Embedding(
-            input_dim=preprocessing["max_words"],
-            output_dim=model_params["embedding_dim"],
-            mask_zero=True,
-        ),
-        Bidirectional(
-            GRU(model_params["gru_units_1"], return_sequences=True)
-        ),
-        Dropout(model_params["dropout"]),
-        Bidirectional(GRU(model_params["gru_units_2"])),
-        Dropout(model_params["dropout"]),
-        Dense(
-            model_params["dense_units"],
-            activation="relu",
-            kernel_regularizer=l2(model_params["l2"]),
-        ),
-        Dropout(model_params["dropout"]),
-        Dense(preprocessing["num_classes"], activation="softmax"),
-    ])
-
-    model.compile(
-        optimizer="adam",
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy"],
-    )
-    return model
+ARTIFACTS = ROOT / "Artifacts_colab"
+MODEL_DIR = ROOT / "model_colab"
 
 
 def main():
-    params = load_params()
-    training_params = params["training"]
-    preprocessing = load_json_artifact("preprocessing_config.json")
+    # 1. Read the Colab settings.
+    with open(ROOT / "params.yaml", encoding="utf-8") as file:
+        params = yaml.safe_load(file)
 
-    saved_weights = load_json_artifact("class_weights.json")
-    # JSON stores dictionary keys as strings. Keras uses integer class IDs.
-    class_weights = {
-        int(label): weight for label, weight in saved_weights.items()
-    }
+    model_params = params["model"]
+    training = params["training"]
+    keras.utils.set_random_seed(training["seed"])
 
-    x_train, y_train, x_val, y_val, x_test, y_test = load_prepared_data()
+    # 2. Load the vocabulary, label names and training weights.
+    with open(ARTIFACTS / "emotion_preprocessing.json", encoding="utf-8") as file:
+        settings = json.load(file)
 
-    model = build_bigru_model(preprocessing, params["model"])
+    max_length = settings["max_length"]
+    vocab_size = len(settings["vocabulary"])
+    num_classes = len(settings["label_names"])
 
-    early_stopping = EarlyStopping(
+    with open(ARTIFACTS / "class_weights.json", encoding="utf-8") as file:
+        weights = json.load(file)
+
+    # JSON converts integer keys to strings. Keras expects integer class IDs.
+    class_weights = {int(key): value for key, value in weights.items()}
+
+    # 3. Load the arrays made by Data_preprocessing_colab.py.
+    with np.load(ARTIFACTS / "processed_data.npz") as data:
+        x_train, y_train = data["x_train"], data["y_train"]
+        x_val, y_val = data["x_val"], data["y_val"]
+        x_test, y_test = data["x_test"], data["y_test"]
+
+    # 4. Build the same single-layer BiGRU as Emotion_prediction_final.ipynb.
+    model = keras.Sequential([
+        layers.Input(shape=(max_length,), dtype="int64"),
+        layers.Embedding(vocab_size, model_params["embedding_dim"], mask_zero=True),
+        layers.SpatialDropout1D(model_params["spatial_dropout"]),
+        layers.Bidirectional(layers.GRU(model_params["gru_units"])),
+        layers.Dense(model_params["dense_units"], activation="relu"),
+        layers.Dropout(model_params["dropout"]),
+        layers.Dense(num_classes, activation="softmax"),
+    ])
+
+    model.compile(
+        optimizer=keras.optimizers.Adam(
+            learning_rate=training["learning_rate"],
+            clipnorm=training["clipnorm"],
+        ),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"],
+    )
+    model.summary()
+
+    # 5. Keep the weights from the epoch with the lowest validation loss.
+    early_stopping = keras.callbacks.EarlyStopping(
         monitor="val_loss",
-        patience=training_params["patience"],
+        patience=training["patience"],
         restore_best_weights=True,
     )
 
     model.fit(
-        x_train,
-        y_train,
+        x_train, y_train,
         validation_data=(x_val, y_val),
-        epochs=training_params["epochs"],
-        batch_size=training_params["batch_size"],
         class_weight=class_weights,
+        epochs=training["epochs"],
+        batch_size=training["batch_size"],
         callbacks=[early_stopping],
     )
 
-    test_loss, test_accuracy = model.evaluate(x_test, y_test, verbose=0)
-
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    # 6. Save the model. Keep the matching vocabulary in Artifacts_colab.
+    MODEL_DIR.mkdir(exist_ok=True)
     model_path = MODEL_DIR / "bigru.keras"
     model.save(model_path)
+    print("Saved model:", model_path)
 
-    for filename in ("tokenizer.json", "preprocessing_config.json"):
-        copy2(ARTIFACTS_DIR / filename, MODEL_DIR / filename)
+    # 7. Use validation F1 for model selection. Report test results separately.
+    val_pred = model.predict(x_val, verbose=0).argmax(axis=1)
+    test_loss, test_accuracy = model.evaluate(x_test, y_test, verbose=0)
+    test_pred = model.predict(x_test, verbose=0).argmax(axis=1)
 
     metrics = {
+        "val_macro_f1": float(f1_score(y_val, val_pred, average="macro")),
         "test_loss": float(test_loss),
         "test_accuracy": float(test_accuracy),
+        "test_macro_f1": float(f1_score(y_test, test_pred, average="macro")),
     }
-    (ROOT / "metrics.json").write_text(
-        json.dumps(metrics, indent=4),
-        encoding="utf-8",
-    )
 
-    print(f"Test accuracy: {test_accuracy:.2%}")
-    print(f"Test loss: {test_loss:.4f}")
-    print(f"Model saved to {model_path}")
+    with open(MODEL_DIR / "metrics.json", "w", encoding="utf-8") as file:
+        json.dump(metrics, file, indent=4)
+
+    for metric, value in metrics.items():
+        print(f"{metric}: {value:.4f}")
 
 
 if __name__ == "__main__":
     main()
+

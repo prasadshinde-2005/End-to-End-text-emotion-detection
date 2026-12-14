@@ -2,9 +2,9 @@ import numpy as np
 from tensorflow.keras.models import load_model
 from sklearn.metrics import accuracy_score, f1_score
 
-model = load_model("model/bigru.keras")
+model = load_model("model_colab/bigru.keras")
 
-data = np.load("Artifacts/processed_data.npz")
+data = np.load("Artifacts_colab/processed_data.npz")
 
 x_val = data["x_val"]
 y_val = data["y_val"].ravel()

@@ -1,167 +1,102 @@
+"""Put this file in src/ and run python src/Data_preprocessing_colab.py."""
+
 import json
-from contextlib import closing
-from io import BytesIO
+import sys
 from pathlib import Path
 
 import boto3
 import numpy as np
 import pandas as pd
-from sklearn.utils.class_weight import compute_class_weight
-from tensorflow.keras.callbacks import EarlyStopping
-from tensorflow.keras.preprocessing.sequence import pad_sequences
-from tensorflow.keras.preprocessing.text import Tokenizer
+import tensorflow as tf
+from tensorflow.keras.layers import TextVectorization
 
-BUCKET_NAME = "sp-emotion029"
-AWS_REGION = "ap-southeast-1"
-RAW_PREFIX = "data/raw"  # Use "data/raw" if that is the path inside your S3 bucket.
-
-MAX_WORDS = 10_000
+BUCKET = "sp-emotion029"
+OUTPUT = Path(__file__).resolve().parents[1] / "Artifacts_colab"
+LABELS = ["sadness", "joy", "love", "anger", "fear", "surprise"]
+MAX_WORDS = 10000
 MAX_LENGTH = 66
-PADDING = "post"
-TRUNCATING = "post"
-
-# Creates artifacts/ in the project root when this file is inside src/.
-ARTIFACTS_DIR = Path(__file__).resolve().parents[1] / "Artifacts"
 
 
-def read_s3_csv(s3, bucket_name, split):
-    key = f"{RAW_PREFIX}/{split}.csv"
-    response = s3.get_object(Bucket=bucket_name, Key=key)
-
-    with closing(response["Body"]) as body:
-        return pd.read_csv(
-            BytesIO(body.read()),
-            dtype={"text": str, "label": "int64"},
-            keep_default_na=False,
-        )
-
-
-def prepare_sequences(
-    df_train, df_test, df_val, max_words=MAX_WORDS, max_length=MAX_LENGTH
-):
-    tokenizer = Tokenizer(num_words=max_words, oov_token="<OOV>")
-    tokenizer.fit_on_texts(df_train["text"])
-
-    padded_splits = []
-    for df in (df_train, df_test, df_val):
-        sequences = tokenizer.texts_to_sequences(df["text"])
-        padded = pad_sequences(
-            sequences,
-            maxlen=max_length,
-            padding=PADDING,
-            truncating=TRUNCATING,
-        )
-        padded_splits.append(padded)
-
-    x_train, x_test, x_val = padded_splits
-    return tokenizer, x_train, x_test, x_val
-
-
-def prepare_labels(train_label, test_label, val_label):
-    y_train = np.asarray(train_label, dtype=np.int64)
-    y_test = np.asarray(test_label, dtype=np.int64)
-    y_val = np.asarray(val_label, dtype=np.int64)
-    return y_train, y_test, y_val, len(np.unique(y_train))
-
-
-def calculate_class_weights(train_labels):
-    classes = np.unique(train_labels)
-    weights = compute_class_weight(
-        class_weight="balanced",
-        classes=classes,
-        y=train_labels,
-    )
-    return {int(label): float(weight) for label, weight in zip(classes, weights)}
-
-
-def create_early_stopping():
-    return EarlyStopping(
-        monitor="val_loss",
-        patience=3,
-        restore_best_weights=True,
-    )
-
-
-def main(df_train, df_test, df_val, train_label, test_label, val_label):
-    tokenizer, x_train, x_test, x_val = prepare_sequences(
-        df_train, df_test, df_val
-    )
-    y_train, y_test, y_val, num_classes = prepare_labels(
-        train_label, test_label, val_label
-    )
-
-    return {
-        "tokenizer": tokenizer,
-        "class_weights": calculate_class_weights(y_train),
-        "num_classes": num_classes,
-        "x_train": x_train,
-        "x_test": x_test,
-        "x_val": x_val,
-        "y_train": y_train,
-        "y_test": y_test,
-        "y_val": y_val,
-        "early_stopping": create_early_stopping(),
-    }
-
-
-def preprocess_from_s3(bucket_name=BUCKET_NAME, region=AWS_REGION):
-    s3 = boto3.client("s3", region_name=region)
-
-    df_train = read_s3_csv(s3, bucket_name, "train")
-    df_test = read_s3_csv(s3, bucket_name, "test")
-    df_val = read_s3_csv(s3, bucket_name, "validation")
-
-    return main(
-        df_train, df_test, df_val,
-        df_train["label"], df_test["label"], df_val["label"],
-    )
-
-
-def save_artifacts(data, bucket_name=BUCKET_NAME, region=AWS_REGION):
-    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-
-    tokenizer_path = ARTIFACTS_DIR / "tokenizer.json"
-    tokenizer_path.write_text(data["tokenizer"].to_json(), encoding="utf-8")
-
-    weights_path = ARTIFACTS_DIR / "class_weights.json"
-    weights_path.write_text(
-        json.dumps(data["class_weights"], indent=2),
-        encoding="utf-8",
-    )
-
-    config = {
-        "max_words": MAX_WORDS,
-        "max_length": MAX_LENGTH,
-        "padding": PADDING,
-        "truncating": TRUNCATING,
-        "num_classes": data["num_classes"],
-    }
-    config_path = ARTIFACTS_DIR / "preprocessing_config.json"
-    config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
-
-    arrays_path = ARTIFACTS_DIR / "processed_data.npz"
-    np.savez_compressed(
-        arrays_path,
-        x_train=data["x_train"],
-        y_train=data["y_train"],
-        x_val=data["x_val"],
-        y_val=data["y_val"],
-        x_test=data["x_test"],
-        y_test=data["y_test"],
-    )
-
-    s3 = boto3.client("s3", region_name=region)
-    for path in (tokenizer_path, weights_path, config_path, arrays_path):
-        key = f"artifacts/{path.name}"
-        s3.upload_file(str(path), bucket_name, key)
-        print(f"Uploaded s3://{bucket_name}/{key}")
+def read_csv(s3, split):
+    key = f"data/raw/{split}.csv"
+    response = s3.get_object(Bucket=BUCKET, Key=key)
+    with response["Body"] as file:
+        df = pd.read_csv(file, dtype={"text": str, "label": "int64"},
+                         keep_default_na=False)
+    if not df["label"].isin(range(6)).all():
+        raise ValueError(f"Invalid label in {split}. Expected IDs 0 to 5.")
+    return df
 
 
 if __name__ == "__main__":
-    data = preprocess_from_s3()
-    save_artifacts(data)
+    # 1. Read the original splits from S3.
+    s3 = boto3.client("s3", region_name="ap-southeast-1")
+    train = read_csv(s3, "train")
+    val = read_csv(s3, "validation")
+    test = read_csv(s3, "test")
 
-    print(f"\nLocal artifacts folder: {ARTIFACTS_DIR}")
-    print("Train shape:", data["x_train"].shape)
-    print("Validation shape:", data["x_val"].shape)
-    print("Test shape:", data["x_test"].shape)
+    # 2. Learn the vocabulary from training text only.
+    vectorizer = TextVectorization(
+        max_tokens=MAX_WORDS,
+        standardize="lower_and_strip_punctuation",
+        output_mode="int",
+        output_sequence_length=MAX_LENGTH,
+    )
+
+    train_text = tf.constant(train["text"].tolist())
+    val_text = tf.constant(val["text"].tolist())
+    test_text = tf.constant(test["text"].tolist())
+
+    vectorizer.adapt(train_text)
+
+    # 3. Convert each sentence to 66 token IDs.
+    x_train = vectorizer(train_text).numpy()
+    x_val = vectorizer(val_text).numpy()
+    x_test = vectorizer(test_text).numpy()
+
+    y_train = train["label"].to_numpy()
+    y_val = val["label"].to_numpy()
+    y_test = test["label"].to_numpy()
+
+    # 4. Calculate the same class weights as the final Colab notebook.
+    counts = np.bincount(y_train, minlength=6)
+    if (counts == 0).any():
+        raise ValueError("Training data must contain all six emotions.")
+
+    weights = np.sqrt(counts.max() / counts)
+    weights = weights / np.average(weights, weights=counts)
+    class_weights = dict(enumerate(weights.tolist()))
+
+    # 5. Save the arrays, weights and vocabulary in a separate folder.
+    OUTPUT.mkdir(exist_ok=True)
+    np.savez_compressed(
+        OUTPUT / "processed_data.npz",
+        x_train=x_train, y_train=y_train,
+        x_val=x_val, y_val=y_val,
+        x_test=x_test, y_test=y_test,
+    )
+
+    settings = {
+        "vocabulary": vectorizer.get_vocabulary(),
+        "max_length": MAX_LENGTH,
+        "label_names": LABELS,
+    }
+
+    with open(OUTPUT / "emotion_preprocessing.json", "w", encoding="utf-8") as file:
+        json.dump(settings, file, indent=2)
+
+    with open(OUTPUT / "class_weights.json", "w", encoding="utf-8") as file:
+        json.dump(class_weights, file, indent=2)
+
+    print("Train, validation, test:", x_train.shape, x_val.shape, x_test.shape)
+    print("First training text:", train["text"].iloc[0])
+    print("First 5 token IDs:", x_train[0, :5])
+    print("Class weights:", weights.round(4))
+    print("Saved to:", OUTPUT)
+
+    # 6. Optional upload. The existing artifacts/ prefix stays separate.
+    if "--upload" in sys.argv:
+        for name in ["processed_data.npz", "emotion_preprocessing.json", "class_weights.json"]:
+            s3.upload_file(str(OUTPUT / name), BUCKET, f"artifacts_colab/{name}")
+            print(f"Uploaded s3://{BUCKET}/artifacts_colab/{name}")
+

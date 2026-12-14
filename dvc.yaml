@@ -1,40 +1,43 @@
 stages:
-
   data_preprocessing:
     cmd: python src/Data_preprocessing.py
     deps:
       - src/Data_preprocessing.py
-    always_changed: true
+      - s3://sp-emotion029/data/raw/train.csv
+      - s3://sp-emotion029/data/raw/validation.csv
+      - s3://sp-emotion029/data/raw/test.csv
     outs:
-      - Artifacts
+      - Artifacts_colab/processed_data.npz
+      - Artifacts_colab/emotion_preprocessing.json
+      - Artifacts_colab/class_weights.json
 
   model_building:
     cmd: python src/model_building.py
     deps:
       - src/model_building.py
-      - Artifacts/processed_data.npz
-      - Artifacts/preprocessing_config.json
-      - Artifacts/class_weights.json
-      - Artifacts/tokenizer.json
+      - Artifacts_colab/processed_data.npz
+      - Artifacts_colab/emotion_preprocessing.json
+      - Artifacts_colab/class_weights.json
     params:
-      - model
-      - training
+      - params.yaml:
+          - model
+          - training
     outs:
-      - model
-    metrics:
-      - metrics.json:
-          cache: false
+      - model_colab/bigru.keras
+      - model_colab/metrics.json
 
   model_evaluation:
     cmd: python src/model_evaluation.py
     deps:
       - src/model_evaluation.py
-      - src/model_registry.py
-      - model
-      - Artifacts/processed_data.npz
-      - Artifacts/tokenizer.json
-      - Artifacts/preprocessing_config.json
-    params:
-      - model
-      - training
-    always_changed: true
+      - model_colab/bigru.keras
+      - Artifacts_colab/processed_data.npz
+      - Artifacts_colab/emotion_preprocessing.json
+    metrics:
+      - reports_colab/metrics.json:
+          cache: false
+    outs:
+      - reports_colab/classification_report.txt:
+          cache: false
+      - reports_colab/confusion_matrix.png:
+          cache: false

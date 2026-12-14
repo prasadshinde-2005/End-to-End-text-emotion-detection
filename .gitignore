@@ -91,3 +91,6 @@ target/
 # for mdoel and Artifacts 
 /Artifacts/
 /model/
+
+/Artifacts_colab/
+/model_colab/

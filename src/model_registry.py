@@ -1,45 +1,97 @@
 import mlflow
 import mlflow.keras
+import dagshub
+import numpy as np
 
-MODEL_NAME = "EmotionDetection"
+from tensorflow.keras.models import load_model
+from sklearn.metrics import f1_score
 
-def register_new_model(model, score):
 
-    client = mlflow.MlflowClient()
+# Connect DagsHub
+dagshub.init(
+    repo_owner="prasadshinde-2005",
+    repo_name="End-to-End-text-emotion-detection",
+    mlflow=True
+)
 
-    # Log model
-    info = mlflow.keras.log_model(
-        model,
-        name="bigru"
+mlflow.set_experiment("Emotion_Classification")
+
+client = mlflow.MlflowClient()
+
+MODEL_NAME = "EmotionDetectionColab"
+
+
+# Load trained model
+model = load_model("model_colab/bigru.keras", compile=False)
+
+
+# Load validation data
+data = np.load("Artifacts_colab/processed_data.npz")
+
+x_val = data["x_val"]
+y_val = data["y_val"]
+
+
+# Calculate validation Macro F1
+prediction = model.predict(x_val, verbose=0)
+
+y_pred = prediction.argmax(axis=1)
+
+new_score = f1_score(y_val, y_pred, average="macro")
+
+print("New model score:", new_score)
+
+
+# Register new model
+with mlflow.start_run(run_name="Model_Registry"):
+
+    mlflow.log_metric("val_macro_f1", new_score)
+
+    mlflow.log_artifact(
+        "Artifacts_colab/emotion_preprocessing.json",
+        artifact_path="preprocessing"
     )
 
-    # Register model
+    model_info = mlflow.keras.log_model(
+        model,
+        name="bigru",
+    )
+
     new_model = mlflow.register_model(
-        info.model_uri,
+        model_info.model_uri,
         MODEL_NAME
     )
 
-    # Check existing champion
-    aliases = client.get_registered_model(MODEL_NAME).aliases
+    print("Registered model version:", new_model.version)
 
-    if "champion" in aliases:
+# Check existing champion
+aliases = client.get_registered_model(MODEL_NAME).aliases
 
-        champion = client.get_model_version_by_alias(
-            MODEL_NAME, "champion"
-        )
+old_score = -1
 
-        old_run = client.get_run(champion.run_id)
-        old_score = old_run.data.metrics["val_macro_f1"]
+if "champion" in aliases:
 
-        if score <= old_score:
-            print("Existing champion is better or equal")
-            return
+    champion = client.get_model_version_by_alias(
+        MODEL_NAME, "champion"
+    )
 
-    # Promote new model
+    old_run = client.get_run(champion.run_id)
+
+    old_score = old_run.data.metrics["val_macro_f1"]
+
+    print("Old model score:", old_score)
+
+
+# Compare both models
+if new_score > old_score:
+
     client.set_registered_model_alias(
         MODEL_NAME,
         "champion",
         new_model.version
     )
 
-    print("New model promoted to Champion")
+    print("New Champion Selected")
+
+else:
+    print("Keeping Existing Champion")

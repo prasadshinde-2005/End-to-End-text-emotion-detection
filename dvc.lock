@@ -3,100 +3,107 @@ stages:
   data_preprocessing:
     cmd: python src/Data_preprocessing.py
     deps:
+    - path: s3://sp-emotion029/data/raw/test.csv
+      hash: md5
+      etag: 56e236c02eefb266e352710cfc4ce736
+      size: 201185
+    - path: s3://sp-emotion029/data/raw/train.csv
+      hash: md5
+      etag: a95feba175b2a68b056df967b9861cd7
+      size: 1613545
+    - path: s3://sp-emotion029/data/raw/validation.csv
+      hash: md5
+      etag: c18cd7438c47733eeb571de2a034c285
+      size: 198707
     - path: src/Data_preprocessing.py
       hash: md5
-      md5: 27a1f74fe5858b95c3e213716285bd52
-      size: 5226
+      md5: f6f534b39287c1d37b092b0042ae083c
+      size: 3593
     outs:
-    - path: Artifacts
+    - path: Artifacts_colab/class_weights.json
       hash: md5
-      md5: 3745437917d2fbf0f6b4eb6fc47a5479.dir
-      size: 2075773
-      nfiles: 4
+      md5: 99d480e10513d0b9923bd0ce390ca6a5
+      size: 170
+    - path: Artifacts_colab/emotion_preprocessing.json
+      hash: md5
+      md5: d3bfab4660f1c99f3d09b6909a0291ed
+      size: 158913
+    - path: Artifacts_colab/processed_data.npz
+      hash: md5
+      md5: 81cba2869f9565d0e728b26766acddbe
+      size: 811551
   model_building:
     cmd: python src/model_building.py
     deps:
-    - path: Artifacts/class_weights.json
+    - path: Artifacts_colab/class_weights.json
       hash: md5
-      md5: e329c5807cf3a97e44bbcc7e3d11c3fd
+      md5: 99d480e10513d0b9923bd0ce390ca6a5
       size: 170
-    - path: Artifacts/preprocessing_config.json
+    - path: Artifacts_colab/emotion_preprocessing.json
       hash: md5
-      md5: d7c923337e5f9d6a16a2d7cb59f0c605
-      size: 115
-    - path: Artifacts/processed_data.npz
+      md5: d3bfab4660f1c99f3d09b6909a0291ed
+      size: 158913
+    - path: Artifacts_colab/processed_data.npz
       hash: md5
-      md5: c6754926ac3862a2ffc13497ff5f2191
-      size: 729648
-    - path: Artifacts/tokenizer.json
-      hash: md5
-      md5: 6d5e965684e15b1e40ff20a8f92d8210
-      size: 1345840
+      md5: 81cba2869f9565d0e728b26766acddbe
+      size: 811551
     - path: src/model_building.py
       hash: md5
-      md5: b324820b3a39827499935708538ac3a7
-      size: 3752
+      md5: 91144b41a8aac706aaf1894c9a303672
+      size: 3925
     params:
       params.yaml:
         model:
           embedding_dim: 128
-          gru_units_1: 64
-          gru_units_2: 32
-          dropout: 0.3
+          spatial_dropout: 0.2
+          gru_units: 64
           dense_units: 64
-          l2: 0.001
+          dropout: 0.35
         training:
+          seed: 42
+          learning_rate: 0.001
+          clipnorm: 1.0
           epochs: 20
-          batch_size: 32
-          patience: 3
+          batch_size: 64
+          patience: 4
     outs:
-    - path: metrics.json
+    - path: model_colab/bigru.keras
       hash: md5
-      md5: 29b756fa21280f185a5e4fba095ed21e
-      size: 84
-    - path: model
+      md5: 2cccba66b01984c0d36a0ddfb44e2803
+      size: 16405783
+    - path: model_colab/metrics.json
       hash: md5
-      md5: 642ec193b9c2d7c918b11be2a9a80ae3.dir
-      size: 18096697
-      nfiles: 3
+      md5: 2a6cff10eb9bb11ffdbf1323b045e865
+      size: 165
   model_evaluation:
     cmd: python src/model_evaluation.py
     deps:
-    - path: Artifacts/preprocessing_config.json
+    - path: Artifacts_colab/emotion_preprocessing.json
       hash: md5
-      md5: d7c923337e5f9d6a16a2d7cb59f0c605
-      size: 115
-    - path: Artifacts/processed_data.npz
+      md5: d3bfab4660f1c99f3d09b6909a0291ed
+      size: 158913
+    - path: Artifacts_colab/processed_data.npz
       hash: md5
-      md5: c6754926ac3862a2ffc13497ff5f2191
-      size: 729648
-    - path: Artifacts/tokenizer.json
+      md5: 81cba2869f9565d0e728b26766acddbe
+      size: 811551
+    - path: model_colab/bigru.keras
       hash: md5
-      md5: 6d5e965684e15b1e40ff20a8f92d8210
-      size: 1345840
-    - path: model
-      hash: md5
-      md5: 642ec193b9c2d7c918b11be2a9a80ae3.dir
-      size: 18096697
-      nfiles: 3
+      md5: 2cccba66b01984c0d36a0ddfb44e2803
+      size: 16405783
     - path: src/model_evaluation.py
       hash: md5
-      md5: 20f36a1714a41eed0a8364cce8176273
-      size: 4119
-    - path: src/model_registry.py
+      md5: bcf821246c76cc78f051e53bd0bb341c
+      size: 6150
+    outs:
+    - path: reports_colab/classification_report.txt
       hash: md5
-      md5: a84494298d1506089b25fe77f649da5c
-      size: 1011
-    params:
-      params.yaml:
-        model:
-          embedding_dim: 128
-          gru_units_1: 64
-          gru_units_2: 32
-          dropout: 0.3
-          dense_units: 64
-          l2: 0.001
-        training:
-          epochs: 20
-          batch_size: 32
-          patience: 3
+      md5: 1b24fe3c8b714d827c873e97b6168131
+      size: 554
+    - path: reports_colab/confusion_matrix.png
+      hash: md5
+      md5: 8a46955e99fca73fe2e8a03135792a06
+      size: 66909
+    - path: reports_colab/metrics.json
+      hash: md5
+      md5: fbae9b995ae4c9831bba3c006821c675
+      size: 305
