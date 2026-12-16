@@ -98,8 +98,8 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u $GITHUB_ACTOR --password-stdin
 
-      # Step 14. Push Docker image
+     # Step 13. Push Docker Image
       - name: Push Docker Image
         run: |
-          docker tag emotion-detection ghcr.io/prasadshinde-2005/emotion-detection:latest
-          docker push ghcr.io/prasadshinde-2005/emotion-detection:latest
+          docker tag emotion-detection ghcr.io/prasadshinde-2005/emotion-detection-app:latest
+          docker push ghcr.io/prasadshinde-2005/emotion-detection-app:latest
