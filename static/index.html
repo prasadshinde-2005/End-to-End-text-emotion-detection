@@ -1,10 +1,254 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+
 <head>
-    <title>Emotion Detection</title>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Emote | Emotion Detection</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+
+    <script src="/static/app.js" defer></script>
 </head>
+
 <body>
-    <h1>Emotion Detection Website</h1>
-    <p>Server is working successfully!</p>
+
+    <!-- Navigation Bar -->
+
+    <header>
+        <nav class="container navbar">
+
+            <div class="logo">
+                <div class="logo-icon">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+
+                Emote
+            </div>
+
+            <div class="nav-links">
+
+                <button onclick="showInfo()">
+                    How it works
+                </button>
+
+                <button class="history-btn"
+                        onclick="showHistory()">
+                    ↺ History
+                </button>
+
+            </div>
+
+        </nav>
+    </header>
+
+
+    <main class="container">
+
+        <!-- Hero Section -->
+
+        <section class="hero">
+
+            <div class="hero-content">
+
+                <h1>
+                    Emotion detector<span>.</span>
+                </h1>
+
+                <p>
+                    Explore the feeling behind your words.
+                </p>
+
+            </div>
+
+            <canvas id="waveCanvas"></canvas>
+
+        </section>
+
+
+        <!-- Main Prediction Section -->
+
+        <section class="workspace">
+
+            <!-- Input Card -->
+
+            <div class="card input-card">
+
+                <div class="card-header">
+
+                    <h2>✎ Your text</h2>
+
+                    <span id="counter">
+                        0 / 2000
+                    </span>
+
+                </div>
+
+                <textarea
+                    id="inputText"
+                    maxlength="2000"
+                    placeholder="Type or paste an English sentence here..."
+                ></textarea>
+
+                <div class="actions">
+
+                    <button id="clearBtn"
+                            onclick="clearText()">
+                        Clear
+                    </button>
+
+                    <button id="analyzeBtn"
+                            onclick="predictEmotion()">
+
+                        Analyze text →
+
+                    </button>
+
+                </div>
+
+                <p id="errorMessage"></p>
+
+            </div>
+
+
+            <!-- Prediction Card -->
+
+            <div class="card result-card" id="resultCard">
+
+                <div class="card-header">
+
+                    <h2>✧ Prediction</h2>
+
+                    <div class="status">
+                        <span id="statusDot"></span>
+                        <span id="statusText">
+                            Connecting
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="result-content">
+
+                    <div class="emotion-container">
+
+                        <div class="emotion-orb" id="emotionOrb">
+
+                            <svg viewBox="0 0 80 80">
+
+                                <path
+                                    id="face"
+                                    d="M16 33 Q22 41 29 33
+                                       M51 33 Q58 41 64 33
+                                       M31 47 Q40 57 49 47"
+                                />
+
+                            </svg>
+
+                        </div>
+
+                        <span class="star star-one">✦</span>
+                        <span class="star star-two">✦</span>
+                        <span class="star star-three">✦</span>
+
+                    </div>
+
+                    <h2 id="emotionName">
+                        Ready when you are
+                    </h2>
+
+                    <p id="confidenceText" aria-live="polite">
+                        Your result will appear here.
+                    </p>
+
+                    <div class="progress-bar" id="progressBar">
+
+                        <div id="progressFill"></div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- Example Sentences -->
+
+        <section class="examples">
+
+            <h3>⇄ Try an example</h3>
+
+            <div class="example-buttons">
+
+                <button onclick="setExample('joy')">
+                    😊 Joy
+                </button>
+
+                <button onclick="setExample('sadness')">
+                    😢 Sadness
+                </button>
+
+                <button onclick="setExample('love')">
+                    🩷 Love
+                </button>
+
+                <button onclick="setExample('anger')">
+                    😡 Anger
+                </button>
+
+                <button onclick="setExample('fear')">
+                    😨 Fear
+                </button>
+
+                <button onclick="setExample('surprise')">
+                    😯 Surprise
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- Footer -->
+
+        <footer>
+
+            <p>Powered by SP</p>
+
+            <a href="/docs" target="_blank">
+                API Docs ↗
+            </a>
+
+        </footer>
+
+    </main>
+
+
+    <!-- History and Information Popup -->
+
+    <dialog id="popup">
+
+        <div class="card-header">
+
+            <h2 id="popupTitle"></h2>
+
+            <button onclick="closePopup()">✕</button>
+
+        </div>
+
+        <div id="popupContent"></div>
+
+    </dialog>
+
 </body>
+
 </html>

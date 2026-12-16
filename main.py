@@ -5,9 +5,7 @@ from contextlib import asynccontextmanager
 import re
 import mlflow
 import mlflow.keras
-import dagshub
 import tensorflow as tf
-import dagshub
 from tensorflow.keras.layers import TextVectorization
 from pydantic import BaseModel  , Field
 from fastapi.middleware.cors import CORSMiddleware 
@@ -26,12 +24,9 @@ E. Emotion emojis
 """
 
 # Connect DagsHub
-dagshub.init(
-    repo_owner="prasadshinde-2005",
-    repo_name="End-to-End-text-emotion-detection",
-    mlflow=True
+mlflow.set_tracking_uri(
+    "https://dagshub.com/prasadshinde-2005/End-to-End-text-emotion-detection.mlflow"
 )
-
 client = mlflow.MlflowClient()
 
 MODEL_NAME = "EmotionDetectionColab"
