@@ -32,14 +32,17 @@ jobs:
           pip install -r requirements.txt
           pip install pytest scikit-learn requests
           pipx install "dvc[s3]"
-
-      # Step 4. Download data and model
+    # Step 4. Download data and model
       - name: Pull DVC Artifacts
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ap-southeast-1
+
         run: |
+          aws sts get-caller-identity > /dev/null
+          echo "AWS Authentication Successful"
+
           dvc pull Artifacts_colab/processed_data.npz model_colab/bigru.keras
 
       # Step 5. Data testing
