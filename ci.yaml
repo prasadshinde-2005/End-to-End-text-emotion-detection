@@ -1,11 +1,7 @@
-name: Emotion Detection CI-CD
+name: Emotion Detection CI
 
 on:
   push:
-    branches:
-      - master
-
-  pull_request:
     branches:
       - master
 
@@ -13,109 +9,94 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/prasadshinde-2005/emotion-detection
-
 jobs:
-  build-test-deploy:
+  continuous-integration:
 
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
 
-      # Step 1. Fetch repository code
+      # Step 1. Checkout repository
       - name: Checkout Code
         uses: actions/checkout@v7
-        with:
-          persist-credentials: false
 
-      # Step 2. Build Docker image
+      # Step 2. Setup Python
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Step 3. Install dependencies
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest scikit-learn requests
+          pipx install "dvc[s3]"
+
+      # Step 4. Download data and model
+      - name: Pull DVC Artifacts
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-southeast-1
+        run: |
+          dvc pull Artifacts_colab/processed_data.npz model_colab/bigru.keras
+
+      # Step 5. Data testing
+      - name: Run Data Tests
+        run: |
+          python -m pytest tests/test_data.py -v
+
+      # Step 6. Model testing
+      - name: Run Model Tests
+        run: |
+          python -m pytest tests/test_model.py -v
+
+      # Step 7. Build Docker image
       - name: Build Docker Image
         run: |
-          docker build -t "$IMAGE:$GITHUB_SHA" .
+          docker build -t emotion-detection .
 
-      # Step 3. Check dependencies
-      - name: Check Dependencies
-        run: |
-          docker run --rm "$IMAGE:$GITHUB_SHA" pip check
-
-      # Step 4. Check Python syntax
-      - name: Check Python Syntax
-        run: |
-          docker run --rm "$IMAGE:$GITHUB_SHA" python -m py_compile main.py
-
-      # Step 5. Run container
+      # Step 8. Run Docker container
       - name: Run Docker Container
-        if: github.event_name == 'push'
-        env:
-          DAGSHUB_USER_TOKEN: ${{ Emotion_Docker }}
         run: |
-          docker run -d \
-            --name emotion-ci \
-            -e Emotion_Docker \
-            -e PORT=8000 \
-            -p 127.0.0.1:8000:8000 \
-            "$IMAGE:$GITHUB_SHA"
+          docker run -d --name emotion-container -p 8000:8000 emotion-detection
 
-      # Step 6. Test health endpoint
-      - name: Health Check
-        if: github.event_name == 'push'
+      # Step 9. Check API health
+      - name: Test API Health
         shell: bash
         run: |
-          curl -fsS \
-            --retry 40 \
-            --retry-delay 5 \
-            --retry-all-errors \
-            --max-time 10 \
-            http://localhost:8000/health |
-            jq -e '.model_loaded == true'
+          curl -fsS --retry 40 --retry-delay 5 --retry-all-errors \
+            http://localhost:8000/health | jq -e '.model_loaded == true'
 
-      # Step 7. Test frontend
-      - name: Test Frontend
-        if: github.event_name == 'push'
+      # Step 10. FastAPI Testing
+      - name: Run API Tests
         run: |
-          curl -fsS http://localhost:8000/ -o home.html
-          test -s home.html
+          python -m pytest tests/test_api.py -v
 
-      # Step 8. Test model prediction
-      - name: Test Emotion Prediction
-        if: github.event_name == 'push'
+      # Step 11. Test prediction
+      - name: Test Prediction API
         shell: bash
         run: |
-          curl -fsS --max-time 60 \
-            http://localhost:8000/predict \
+          curl -fsS -X POST http://localhost:8000/predict \
             -H "Content-Type: application/json" \
-            -d '{"text":"I feel so happy today"}' |
-            jq -e '.predicted_emotion == "joy" and
-                   (.confidence | type == "number" and . >= 0 and . <= 1)'
+            -d '{"text":"I feel so happy today"}' \
+            | jq -e '.predicted_emotion == "joy"'
 
-      # Step 9. Check logs if pipeline fails
-      - name: Show Container Logs
+      # Step 12. Display logs if failed
+      - name: Check Docker Logs
         if: failure()
-        run: docker logs --tail 60 emotion-ci || true
+        run: docker logs emotion-container || true
 
-      # Step 10. Push image to GHCR
-      - name: Push Docker Image
-        if: github.event_name == 'push'
+      # Step 13. Login to GitHub Container Registry
+      - name: Login to GHCR
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
-          echo "Docker Image: $IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "$TOKEN" | docker login ghcr.io -u $GITHUB_ACTOR --password-stdin
 
-      # Step 11. Deploy on Render
-      - name: Deploy to Render
-        if: github.event_name == 'push'
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      # Step 14. Push Docker image
+      - name: Push Docker Image
         run: |
-          if [ -z "$HOOK" ]; then
-            echo "Render deployment not configured yet"
-            exit 0
-          fi
-
-          curl -fsS -G \
-            --data-urlencode "imgURL=$IMAGE:$GITHUB_SHA" \
-            "$HOOK" -o /dev/null
+          docker tag emotion-detection ghcr.io/prasadshinde-2005/emotion-detection:latest
+          docker push ghcr.io/prasadshinde-2005/emotion-detection:latest
