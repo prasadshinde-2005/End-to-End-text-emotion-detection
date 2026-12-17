@@ -98,13 +98,6 @@ jobs:
         if: failure()
         run: docker logs emotion-container || true
 
-      # Step 13. Login to GitHub Container Registry
-      - name: Login to GHCR
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "$TOKEN" | docker login ghcr.io -u $GITHUB_ACTOR --password-stdin
-
       # Step 14. Push Docker Image to Docker Hub
       - name: Push to Docker Hub
         env:
