@@ -1,4 +1,4 @@
-Emotion_classification_end_to_end
+Emotion_Detection_end_to_end
 ==============================
 
 Its simple end to end solution , it can classify the text , tell what is the emotion had in it
