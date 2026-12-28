@@ -109,17 +109,21 @@ jobs:
           docker push "$IMAGE:latest"
           docker push "$IMAGE:$GITHUB_SHA"
 
-      # Step 15. Deploy on Render
-      - name: Trigger Render Deployment
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-          IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/emotion-detection-app
-        run: |
-          if [ -z "$HOOK" ]; then
-            echo "Render is not configured yet. Skipping deployment."
-            exit 0
-          fi
+      # Step 10 - Deploy to Render
+      - name: Deploy to Render
 
-          curl -fsS --get "$HOOK" \
-            --data-urlencode "imgURL=$IMAGE:$GITHUB_SHA" \
-            -o /dev/null
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+            echo "Render deployment triggered successfully"
+
+          else
+
+            echo "Render hook not configured. Skipping deployment."
+
+          fi
